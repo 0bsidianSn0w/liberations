@@ -28,7 +28,8 @@ code, themes, storage guard and packaging are to be reused.
   things and shows the answers. The program may sit beside `main.lua`; otherwise it uses the app's.
 - `package/`: `launch.sh` opens the app, for both the library entry (`scriptlet.sh`) and KUAL (`kual/`). It runs
   from `/var/tmp`, and adds the plugin and `patches/` to KOReader when the version changes.
-- `./package.sh` builds `dist/liberations_VERSION.zip`, to be copied onto the Kindle.
+- `./package.sh` builds `dist/liberations_VERSION.kpkg` for KPM, and `…_usb.zip` to be copied onto the Kindle.
+  The app ends up in KPM's folder or in `/mnt/us/liberations/app`, so scripts look in both.
 - `cargo test`, and `tests/koreader/run.sh` for the plugin against stand-ins for KOReader.
 - `cargo run --example make_test_loan -- HOME LOAN SECONDS_LEFT` makes a pretend loan.
 - `cargo build --release --target armv7-unknown-linux-musleabihf` builds for the Kindle.
@@ -75,6 +76,10 @@ code, themes, storage guard and packaging are to be reused.
 - KUAL closes as it starts something, which brings the home screen back, so `launch.sh kual` waits 2 seconds.
   KUAL itself isn't on the emulator; its way of starting things was imitated, as user `framework`.
 - Don't kill KOReader on the emulator: the Kindle's home screen crashes. Use its own Exit.
+- `kpm` only runs as root, and KUAL may not be, so `open.sh` starts the app's own script instead.
+- KPM can be tested without a server: `add-repo file:///…/manifest.v2.json`.
+- KPM only looks for upgrades in the repository a package came from. `url` in a manifest may be a full address.
+- The uninstaller deletes `cards.json`. On the emulator, set `/var/local/liberations` aside first.
 
 ## Credit
 

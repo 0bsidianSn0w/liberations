@@ -7,8 +7,9 @@ local _ = require("gettext")
 
 local folder = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")
 local Program = { path = folder .. "/liberations" }
-if not util.fileExists(Program.path) then -- installed with the app, which has its own
-    Program.path = "/mnt/us/liberations/app/liberations"
+-- The app brings its own, which KPM and USB put in different places.
+for _i, app in ipairs{ "/mnt/us/liberations/app", "/mnt/us/kmc/kpm/packages/liberations" } do
+    if not util.fileExists(Program.path) then Program.path = app .. "/liberations" end
 end
 
 local function read_answer(text)

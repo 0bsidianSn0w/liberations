@@ -3,7 +3,7 @@
 		{
 			"name": "Liberations",
 			"priority": 0,
-			"action": "/mnt/us/liberations/app/launch.sh",
+			"action": "./open.sh",
 			"params": "kual",
 			"exitmenu": true
 		}

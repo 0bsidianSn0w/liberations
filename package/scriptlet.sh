@@ -4,4 +4,6 @@
 # DontUseFBInk
 # Icon: data:image/png;base64,@ICON@
 # Liberations scriptlet
-exec sh /mnt/us/liberations/app/launch.sh
+app=/mnt/us/liberations/app/launch.sh
+[ -f $app ] && exec sh $app
+exec /var/local/kmc/bin/kpm launch liberations

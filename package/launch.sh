@@ -27,5 +27,7 @@ if [ ! -O $to ] || [ -L $to ] || ! cmp -s "$from/BUILD" $to/BUILD; then
     }
     sh "$from/koreader.sh" add
 fi
+# KOReader may have been installed since.
+[ -f /mnt/us/koreader/plugins/liberations.koplugin/main.lua ] || sh "$from/koreader.sh" add
 setsid $to/liberations app </dev/null >$to/log 2>&1 &
 wait $!
