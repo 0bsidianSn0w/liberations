@@ -186,7 +186,8 @@ fn loans_are_borrowed_renewed_and_cancelled() {
 #[test]
 fn refusals_say_why() {
     let (mut service, _) = signed_in();
-    assert!(matches!(service.renew("8"), Err(Error::Refused(m)) if m.contains("can't be renewed")));
+    let refused = service.renew("8");
+    assert!(matches!(refused, Err(Error::Refused(m)) if m.contains("can't be renewed")), "{refused:?}");
     assert!(matches!(service.renew("9"), Err(Error::Refused(_))));
     assert!(matches!(service.borrow("B_9"), Err(Error::Refused(m)) if m.contains("limit")));
     assert!(matches!(service.borrow("B_1&loanType=x"), Err(Error::Service(_))));

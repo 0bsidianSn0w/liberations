@@ -306,7 +306,8 @@ function Library:download(card, loan)
         file = folder .. "/" .. name .. ".loan"
         if lfs.attributes(file) then file = ("%s/%s (%s).loan"):format(folder, name, loan.id) end
     end
-    if ask(_("Downloading…"), "download", tostring(card.id), loan.id, file) == nil then return end
+    local done, problem = ask(_("Downloading…"), "download", tostring(card.id), loan.id, file)
+    if done == nil then return nil, problem end
     files:saveSetting(card.id .. "/" .. loan.id, file):flush()
     return file
 end
@@ -325,8 +326,10 @@ end
 function Library:renew(card, loan)
     if ask(_("Renewing…"), "renew", tostring(card.id), loan.id) == nil then return end
     -- The end date is inside the book, so the one here would still end on the old day.
-    if self:fileOf(card, loan) then self:download(card, loan) end
+    local problem
+    if self:fileOf(card, loan) then problem = select(2, self:download(card, loan)) end
     self:showBooks()
+    if problem then say(_("Renewed, but the new copy didn't download.") .. "\n" .. problem.message) end
 end
 
 function Library:giveBack(card, loan)

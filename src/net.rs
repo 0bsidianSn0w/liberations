@@ -40,6 +40,12 @@ impl Net {
         text(self.agent.post(url).content_type(kind).send(body)?)
     }
 
+    /// For when all that matters about the answer is whether it went well.
+    pub fn tell(&self, url: &str, kind: &str, body: &str) -> Result<()> {
+        let status = self.agent.post(url).content_type(kind).send(body)?.status();
+        if status.is_success() { Ok(()) } else { Err(Error::Service(format!("status {}", status.as_u16()))) }
+    }
+
     /// For services that speak JSON, where the status matters as well as the answer.
     pub fn json(
         &self,
@@ -57,6 +63,11 @@ impl Net {
             Some(body) => {
                 let request = request.header("Content-Type", "application/json");
                 self.agent.run(request.body(body.to_string()).map_err(wrong)?)?
+            }
+            None if method == "PUT" => {
+                // Otherwise the nothing is sent in chunks, which not every server waits for.
+                let request = request.header("Content-Length", "0");
+                self.agent.run(request.body(()).map_err(wrong)?)?
             }
             None => self.agent.run(request.body(()).map_err(wrong)?)?,
         };

@@ -10,7 +10,7 @@ use rsa::{
 use sha1::{Digest, Sha1};
 use time::{Duration, OffsetDateTime, macros::format_description};
 
-const KIND: &str = "application/vnd.adobe.adept+xml";
+pub const KIND: &str = "application/vnd.adobe.adept+xml";
 
 /// A message under construction. `name` is its outermost element.
 pub struct Message {

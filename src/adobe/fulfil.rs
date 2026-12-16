@@ -2,7 +2,7 @@
 
 use super::{
     SERVICE,
-    message::{Message, send},
+    message::{KIND, Message, send},
     register::target,
 };
 use crate::{
@@ -43,20 +43,53 @@ pub fn fetch(home: &Path, net: &Net, acsm: &str, loan: &Path) -> Result<()> {
     file.as_file().sync_all()?;
     file.persist(loan).map_err(|e| e.error)?;
 
-    // Only tells the shop that it arrived, so the book is fine without.
-    for url in &book.notify {
-        let _ = signed(&identity, Message::new("notification")).and_then(|m| send(net, url, &m));
-    }
+    // Only tells the library that it arrived, so the book is fine without.
+    let _ = notify(net, &identity, &answer);
     Ok(())
+}
+
+/// Passes on what Adobe's server has to say to the library, which may otherwise never hear of it.
+fn notify(net: &Net, identity: &Identity, answer: &str) -> Result<()> {
+    let mut result = Ok(());
+    for (url, body) in notices(answer)? {
+        let message = Message::new("notification")
+            .text("user", &identity.user)
+            .text("device", &identity.device)
+            .raw(&body)
+            .fresh()
+            .sign(&identity.signing_key()?)?;
+        result = result.and(net.tell(&url, KIND, &message));
+    }
+    result
+}
+
+/// Where each notice goes, and its contents, which are signed and so copied as they are.
+fn notices(answer: &str) -> Result<Vec<(String, String)>> {
+    let doc = Document::parse(answer).map_err(|_| Error::Service("not XML".into()))?;
+    doc.descendants()
+        .filter(|n| n.has_tag_name((ADEPT, "notify")))
+        .map(|notice| {
+            let body = find(notice, "body").map_or("", |b| &answer[b.range()]);
+            // It used the answer's default namespace, which it is being taken out of.
+            let body = body.replacen("<body", &format!("<body xmlns=\"{ADEPT}\""), 1);
+            Ok((text(notice, "notifyURL")?, body))
+        })
+        .collect()
 }
 
 /// Returns a loan early, through Adobe, and removes it.
 pub fn give_back(home: &Path, net: &Net, loan: &Path) -> Result<()> {
     let (_, rights) = unlock::open(loan)?;
-    let (id, operator) = rights.loan.ok_or_else(|| Error::damaged("not a loan"))?;
+    let operator = rights.operator.ok_or_else(|| Error::damaged("no operator"))?;
     let identity = Identity::load(home)?;
-    let request = signed(&identity, Message::new("loanReturn").text("loan", &id))?;
-    send(net, &format!("{operator}/LoanReturn"), &request)?;
+    let mut result = Err(Error::damaged("not a loan"));
+    for id in &rights.loans {
+        let request = signed(&identity, Message::new("loanReturn").text("loan", id))?;
+        // The library still counts the book as borrowed until it has been told.
+        result =
+            send(net, &format!("{operator}/LoanReturn"), &request).and_then(|a| notify(net, &identity, &a));
+    }
+    result?;
     Ok(fs::remove_file(loan)?)
 }
 
@@ -126,7 +159,6 @@ impl<'a> Acsm<'a> {
 
 struct Fulfilled {
     source: String,
-    notify: Vec<String>,
     rights: String,
 }
 
@@ -137,11 +169,6 @@ impl Fulfilled {
         let item = find(doc.root(), "resourceItemInfo").ok_or_else(|| Error::Service("no book".into()))?;
         Ok(Fulfilled {
             source: text(item, "src")?,
-            notify: doc
-                .descendants()
-                .filter(|n| n.has_tag_name((ADEPT, "notifyURL")))
-                .filter_map(|n| n.text().map(|t| t.trim().to_owned()))
-                .collect(),
             // The pieces are copied as they came, so both ways of writing the namespace are there.
             rights: format!(
                 "<?xml version=\"1.0\"?>\n<rights xmlns=\"{ADEPT}\" xmlns:adept=\"{ADEPT}\">{}{}<operatorURL>{}</operatorURL></rights>\n",
@@ -177,7 +204,8 @@ fn add_rights(file: &mut (impl Read + Write + Seek), rights: &str) -> Result<()>
 mod tests {
     use super::*;
 
-    const ANSWER: &str = r#"<envelope xmlns="http://ns.adobe.com/adept"><notify><notifyURL>http://n/1</notifyURL></notify>
+    const ANSWER: &str = r#"<envelope xmlns="http://ns.adobe.com/adept"><notify><notifyURL>http://n/1</notifyURL>
+      <body><fulfilled>true</fulfilled></body></notify><notify><notifyURL>http://n/2</notifyURL></notify>
       <fulfillmentResult><resourceItemInfo><src>http://b/book?a=1&amp;b=2</src>
         <licenseToken><user>urn:uuid:1</user><permissions><display><until>2027-01-01T00:00:00Z</until></display></permissions>
         <encryptedKey>AAAA</encryptedKey></licenseToken></resourceItemInfo>
@@ -187,10 +215,17 @@ mod tests {
     fn a_loans_details_are_kept_with_it() {
         let f = Fulfilled::parse(ANSWER, "http://o/x").unwrap();
         assert_eq!(f.source, "http://b/book?a=1&b=2");
-        assert_eq!(f.notify, ["http://n/1"]);
         let rights = Rights::parse(&f.rights).unwrap();
-        assert_eq!(rights.loan, Some(("urn:uuid:9".into(), "http://o/x".into())));
+        assert_eq!(rights.loans, ["urn:uuid:9"]);
+        assert_eq!(rights.operator.as_deref(), Some("http://o/x"));
         assert_eq!(rights.until, Some(1_798_761_600));
+    }
+
+    #[test]
+    fn notices_keep_their_contents() {
+        let notices = notices(ANSWER).unwrap();
+        let body = format!("<body xmlns=\"{ADEPT}\"><fulfilled>true</fulfilled></body>");
+        assert_eq!(notices, [("http://n/1".into(), body), ("http://n/2".into(), String::new())]);
     }
 
     #[test]

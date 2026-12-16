@@ -49,9 +49,12 @@ code, themes, storage guard and packaging are to be reused.
   (`LIBERATIONS_HOME`), as Adobe limits them. It must never be committed.
 - Adobe's free sample books test the whole path: Sherlock Holmes (EPUB) is
   `https://contentserver.adobe.com/fulfillment/URLLink.acsm?action=free&ordersource=operator&resid=urn%3Auuid%3A723caf6a-0e27-44be-8733-904cede39cd2`.
-- Not yet seen from a real library loan: where the end date and loan number are in Adobe's answer, so
-  `return` is untested. Check `META-INF/rights.xml` in the first one.
-
+- Tried with a real card: borrow, download, read, renew, return. A returned book may only
+  be lent again after midnight.
+- A renewed loan's licence has a `display` permission and a loan number for each period, so the latest end
+  date counts and every loan number is returned.
+- Adobe's answers carry `notify` messages. Their `body` has to be passed on, signed, or BorrowBox never hears
+  that a book came back. acsm.koplugin leaves it out. The reply to one isn't XML.
 - Adobe registers and lends to the app under its own name, so there's no need to claim to be Adobe Digital
   Editions as other tools do. BorrowBox accepts its own name too.
 - BorrowBox: `kidshelf` on GitHub maps its web service but has no licence, so take facts from it, never code.
@@ -59,8 +62,9 @@ code, themes, storage guard and packaging are to be reused.
 - BorrowBox renewals are `PUT /api/v1/loans/{id}?currentEndDate=ms` while `renewalsLeft` > 0, and the book
   must then be downloaded again for its new end date.
 - Once a BorrowBox book has been downloaded through Adobe, only Adobe can return it (`return`, not `cancel`).
-- Signed-in BorrowBox calls are tested only against the stand-in in `tests/borrowbox.rs`. The live search
-  test is `cargo test --test borrowbox -- --ignored`.
+- The live search test is `cargo test --test borrowbox -- --ignored`.
+- KOReader on the emulator stops answering after about 15 minutes idle, asking about the battery in a loop.
+  Restart it.
 
 ## Credit
 

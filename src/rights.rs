@@ -15,8 +15,10 @@ pub struct Rights {
     pub user: String,
     /// Seconds since 1970, or nothing for a book that isn't a loan and can be kept.
     pub until: Option<i64>,
-    /// What Adobe's server calls the loan, and where to return it.
-    pub loan: Option<(String, String)>,
+    /// What Adobe's server calls the loan. Each renewal adds another.
+    pub loans: Vec<String>,
+    /// Where to return it.
+    pub operator: Option<String>,
     encrypted_key: Vec<u8>,
 }
 
@@ -26,24 +28,33 @@ impl Rights {
         let token = find(doc.root(), "licenseToken").ok_or_else(|| Error::damaged("no licence"))?;
         let text = |name| find(token, name).and_then(|n| n.text()).map(str::trim);
 
-        // There can be one end date for each thing allowed, so the first to come counts.
-        let until = token
-            .descendants()
-            .filter(|n| n.has_tag_name((ADEPT, "until")))
-            .map(|n| {
-                OffsetDateTime::parse(n.text().unwrap_or("").trim(), &Rfc3339)
-                    .map(OffsetDateTime::unix_timestamp)
-                    .map_err(|_| Error::damaged("unreadable end date"))
-            })
-            .collect::<Result<Vec<_>>>()?
-            .into_iter()
-            .min();
+        // Renewing adds a permission to read until the new date beside the one for the old date, so
+        // the last to end counts. Other things allowed, such as printing, don't matter here.
+        let mut until = None;
+        let mut endless = false;
+        for display in token.descendants().filter(|n| n.has_tag_name((ADEPT, "display"))) {
+            match find(display, "until") {
+                Some(date) => {
+                    let date = OffsetDateTime::parse(date.text().unwrap_or("").trim(), &Rfc3339)
+                        .map_err(|_| Error::damaged("unreadable end date"))?;
+                    until = until.max(Some(date.unix_timestamp()));
+                }
+                None => endless = true,
+            }
+        }
         let loan_token = find(doc.root(), "loanToken");
         // Never take a loan for a book to keep because its end date is somewhere unexpected.
-        if loan_token.is_some() && until.is_none() {
-            return Err(Error::damaged("a loan with no end date"));
+        if until.is_none() && (loan_token.is_some() || !endless) {
+            return Err(Error::damaged("no end date"));
         }
-        let loan = loan_token.and_then(|t| find(t, "loan")).and_then(|n| n.text());
+        if endless && loan_token.is_none() {
+            until = None;
+        }
+        let loans = loan_token
+            .iter()
+            .flat_map(|t| t.descendants().filter(|n| n.has_tag_name((ADEPT, "loan"))))
+            .filter_map(|n| n.text().map(|t| t.trim().to_owned()))
+            .collect();
         let operator = find(doc.root(), "operatorURL").and_then(|n| n.text());
 
         let key: String =
@@ -51,7 +62,8 @@ impl Rights {
         Ok(Rights {
             user: text("user").ok_or_else(|| Error::damaged("no user"))?.to_owned(),
             until,
-            loan: loan.zip(operator).map(|(l, o)| (l.trim().to_owned(), o.trim().to_owned())),
+            loans,
+            operator: operator.map(|o| o.trim().to_owned()),
             encrypted_key: BASE64.decode(key).map_err(Error::damaged)?,
         })
     }
@@ -88,16 +100,18 @@ mod tests {
     }
 
     #[test]
-    fn the_earliest_end_date_counts() {
+    fn a_renewed_loan_lasts_until_the_later_date() {
         let r = rights(
-            "<display><until>2026-12-30T00:00:00Z</until></display>\
-             <excerpt><until>2026-12-20T01:00:00+01:00</until></excerpt>",
-            "",
+            "<display><loan>1</loan><until>2026-12-20T01:00:00+01:00</until></display>\
+             <display><loan>2</loan><until>2026-12-30T00:00:00Z</until></display>\
+             <print><until>2027-12-30T00:00:00Z</until></print>",
+            "<loanToken><loan>1</loan><loan>2</loan></loanToken>",
         )
         .unwrap();
-        assert_eq!(r.until, Some(1_797_724_800));
-        assert!(!r.ended(1_797_724_799));
-        assert!(r.ended(1_797_724_800));
+        assert_eq!(r.until, Some(1_798_588_800));
+        assert!(!r.ended(1_798_588_799));
+        assert!(r.ended(1_798_588_800));
+        assert_eq!(r.loans, ["1", "2"]);
     }
 
     #[test]
@@ -106,6 +120,7 @@ mod tests {
         assert!(matches!(rights("<display/>", token), Err(Error::Damaged(_))));
         let unreadable = "<display><until>whenever</until></display>";
         assert!(matches!(rights(unreadable, ""), Err(Error::Damaged(_))));
+        assert!(matches!(rights("<print/>", ""), Err(Error::Damaged(_))));
     }
 
     #[test]
