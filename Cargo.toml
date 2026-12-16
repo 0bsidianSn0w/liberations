@@ -1,0 +1,31 @@
+[package]
+name = "liberations"
+version = "0.1.0"
+edition = "2024"
+description = "Library loans on jailbroken Kindles"
+publish = false
+
+[dependencies]
+aes = "0.9"
+base64 = "0.22"
+cbc = "0.2"
+flate2 = "1"
+roxmltree = "0.21"
+rsa = "0.9"
+rustix = { version = "1", features = ["fs", "process"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"
+time = { version = "0.3", features = ["parsing"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+time = { version = "0.3", features = ["formatting"] }
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+strip = true
