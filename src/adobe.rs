@@ -11,7 +11,7 @@ pub use fulfil::{fetch, give_back};
 pub use register::register;
 
 const SERVICE: &str = "https://adeactivate.adobe.com/adept";
-/// The reader software to be treated like. Adobe's servers only lend to versions that they know.
-const SOFTWARE: &str = "9.3.58046";
-const SYSTEM: &str = "Windows Vista";
-const VERSION: &str = "2.0.1.78765";
+/// How the app introduces itself. Adobe's servers don't mind that they haven't heard of it.
+const SOFTWARE: &str = env!("CARGO_PKG_VERSION");
+const SYSTEM: &str = "Linux";
+const VERSION: &str = concat!("Liberations ", env!("CARGO_PKG_VERSION"));

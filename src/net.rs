@@ -1,11 +1,16 @@
 //! HTTP, for talking to library services and Adobe.
 
 use crate::{Error, Result};
+use serde_json::Value;
 use std::{
+    collections::BTreeMap,
     io::{self, Read, Write},
     time::Duration,
 };
-use ureq::{Agent, Body, http::Response};
+use ureq::{
+    Agent, Body, Cookie,
+    http::{Request, Response, Uri},
+};
 
 const MAX_ANSWER: u64 = 16 << 20;
 
@@ -33,6 +38,44 @@ impl Net {
 
     pub fn post(&self, url: &str, kind: &str, body: &str) -> Result<String> {
         text(self.agent.post(url).content_type(kind).send(body)?)
+    }
+
+    /// For services that speak JSON, where the status matters as well as the answer.
+    pub fn json(
+        &self,
+        method: &str,
+        url: &str,
+        headers: &[(&str, &str)],
+        body: Option<&Value>,
+    ) -> Result<(u16, String)> {
+        let mut request = Request::builder().method(method).uri(url).header("Accept", "application/json");
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        let wrong = |e: ureq::http::Error| Error::Service(e.to_string());
+        let answer = match body {
+            Some(body) => {
+                let request = request.header("Content-Type", "application/json");
+                self.agent.run(request.body(body.to_string()).map_err(wrong)?)?
+            }
+            None => self.agent.run(request.body(()).map_err(wrong)?)?,
+        };
+        let status = answer.status().as_u16();
+        Ok((status, answer.into_body().into_with_config().limit(MAX_ANSWER).read_to_string()?))
+    }
+
+    /// Everything remembered, which is only ever one site's worth.
+    pub fn cookies(&self) -> BTreeMap<String, String> {
+        self.agent.cookie_jar_lock().iter().map(|c| (c.name().to_owned(), c.value().to_owned())).collect()
+    }
+
+    pub fn set_cookies(&self, url: &str, cookies: &BTreeMap<String, String>) -> Result<()> {
+        let uri: Uri = url.parse().map_err(|_| Error::Service("a bad address".into()))?;
+        let mut jar = self.agent.cookie_jar_lock();
+        for (name, value) in cookies {
+            jar.insert(Cookie::parse(format!("{name}={value}; Path=/"), &uri)?, &uri)?;
+        }
+        Ok(())
     }
 
     pub fn download(&self, url: &str, limit: u64, out: &mut impl Write) -> Result<()> {

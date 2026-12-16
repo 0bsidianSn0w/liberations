@@ -17,7 +17,8 @@ code, themes, storage guard and packaging are to be reused.
 ## Layout
 
 - `src/`: `unlock` ties together `epub`, `rights`, `identity`, `clock` and `ram`. `adobe/` registers the
-  Kindle and fetches and returns loans. The program answers in JSON; run it without arguments for the commands.
+  Kindle and fetches and returns loans. `borrowbox` is the first library service, dealing in the types in
+  `library`, with sign-ins kept by `cards`. The program answers in JSON; run it without arguments for the commands.
 - `package/liberations.koplugin/`: the program goes beside `main.lua` in here. `package/patches/` goes in
   `koreader/patches`, and lets KOReader start with a loan.
 - `cargo test`, and `tests/koreader/run.sh` for the plugin against stand-ins for KOReader.
@@ -44,6 +45,16 @@ code, themes, storage guard and packaging are to be reused.
   `https://contentserver.adobe.com/fulfillment/URLLink.acsm?action=free&ordersource=operator&resid=urn%3Auuid%3A723caf6a-0e27-44be-8733-904cede39cd2`.
 - Not yet seen from a real library loan: where the end date and loan number are in Adobe's answer, so
   `return` is untested. Check `META-INF/rights.xml` in the first one.
+
+- Adobe registers and lends to the app under its own name, so there's no need to claim to be Adobe Digital
+  Editions as other tools do. BorrowBox accepts its own name too.
+- BorrowBox: `kidshelf` on GitHub maps its web service but has no licence, so take facts from it, never code.
+  The website's own scripts (`/_next/static/…`) are the better source.
+- BorrowBox renewals are `PUT /api/v1/loans/{id}?currentEndDate=ms` while `renewalsLeft` > 0, and the book
+  must then be downloaded again for its new end date.
+- Once a BorrowBox book has been downloaded through Adobe, only Adobe can return it (`return`, not `cancel`).
+- Signed-in BorrowBox calls are tested only against the stand-in in `tests/borrowbox.rs`. The live search
+  test is `cargo test --test borrowbox -- --ignored`.
 
 ## Credit
 

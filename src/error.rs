@@ -18,6 +18,13 @@ pub enum Error {
     Pdf,
     #[error("Can't connect. Check that Wi-Fi is on.")]
     Offline,
+    #[error("No library was found by that name.")]
+    NoLibrary,
+    #[error("The library didn't accept that card number and PIN.")]
+    WrongCard,
+    /// The service said no, for a reason worth showing.
+    #[error("{0}")]
+    Refused(&'static str),
     #[error("The library's service gave an unexpected answer ({0}).")]
     Service(String),
     #[error("{0}")]
@@ -35,6 +42,9 @@ impl Error {
             Error::Damaged(_) => "damaged",
             Error::Pdf => "pdf",
             Error::Offline => "offline",
+            Error::NoLibrary => "no-library",
+            Error::WrongCard => "wrong-card",
+            Error::Refused(_) => "refused",
             Error::Service(_) => "service",
             Error::Io(_) => "io",
         }
