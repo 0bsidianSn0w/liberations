@@ -27,7 +27,9 @@ function Liberations:closeIfEnded()
     if not document or not document.loan then return end
     local status, problem = Program.ask("status", document.file)
     if status and not status.ended then
-        UIManager:scheduleIn(math.min(status["until"] - status.now, 3600), self.check)
+        if type(status["until"]) == "number" then -- otherwise it's a book to keep
+            UIManager:scheduleIn(math.min(status["until"] - status.now, 3600), self.check)
+        end
         return
     end
     self.ui:onHome()

@@ -15,7 +15,7 @@ const XMLENC: &str = "http://www.w3.org/2001/04/xmlenc#";
 const AES_DEFLATED: &str = "http://www.w3.org/2001/04/xmlenc#aes128-cbc";
 const AES_PLAIN: &str = "http://ns.adobe.com/adept/xmlenc#aes128-cbc-uncompressed";
 const ENCRYPTION: &str = "META-INF/encryption.xml";
-const RIGHTS: &str = "META-INF/rights.xml";
+pub(crate) const RIGHTS: &str = "META-INF/rights.xml";
 
 const MAX_XML: u64 = 8 << 20;
 /// No one file in a book may unpack to more than this, so a broken one can't use up the memory.
@@ -33,9 +33,7 @@ pub struct Epub<R> {
 
 impl<R: Read + Seek> Epub<R> {
     pub fn open(file: R) -> Result<Self> {
-        Ok(Epub {
-            zip: ZipArchive::new(file)?,
-        })
+        Ok(Epub { zip: ZipArchive::new(file)? })
     }
 
     pub fn rights(&mut self) -> Result<String> {
@@ -43,10 +41,7 @@ impl<R: Read + Seek> Epub<R> {
     }
 
     fn text(&mut self, name: &str) -> Result<String> {
-        let file = self
-            .zip
-            .by_name(name)
-            .map_err(|_| Error::damaged(format!("no {name}")))?;
+        let file = self.zip.by_name(name).map_err(|_| Error::damaged(format!("no {name}")))?;
         String::from_utf8(read_up_to(file, MAX_XML)?).map_err(Error::damaged)
     }
 
@@ -88,9 +83,7 @@ impl<R: Read + Seek> Epub<R> {
 
 fn read_up_to(file: impl Read, limit: u64) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    file.take(limit + 1)
-        .read_to_end(&mut bytes)
-        .map_err(Error::damaged)?;
+    file.take(limit + 1).read_to_end(&mut bytes).map_err(Error::damaged)?;
     if bytes.len() as u64 > limit {
         return Err(Error::damaged("a file inside is too big"));
     }
@@ -100,14 +93,9 @@ fn read_up_to(file: impl Read, limit: u64) -> Result<Vec<u8>> {
 fn locked_files(xml: &str) -> Result<HashMap<String, Packing>> {
     let doc = Document::parse(xml).map_err(Error::damaged)?;
     let mut files = HashMap::new();
-    for data in doc
-        .descendants()
-        .filter(|n| n.has_tag_name((XMLENC, "EncryptedData")))
-    {
+    for data in doc.descendants().filter(|n| n.has_tag_name((XMLENC, "EncryptedData"))) {
         let attribute = |tag, name| {
-            data.descendants()
-                .find(|n| n.has_tag_name((XMLENC, tag)))
-                .and_then(|n| n.attribute(name))
+            data.descendants().find(|n| n.has_tag_name((XMLENC, tag))).and_then(|n| n.attribute(name))
         };
         let packing = match attribute("EncryptionMethod", "Algorithm") {
             Some(AES_DEFLATED) => Packing::Deflated,
@@ -115,17 +103,14 @@ fn locked_files(xml: &str) -> Result<HashMap<String, Packing>> {
             // Scrambled fonts, for example. The book is readable without them.
             _ => continue,
         };
-        let uri =
-            attribute("CipherReference", "URI").ok_or_else(|| Error::damaged("no file name"))?;
+        let uri = attribute("CipherReference", "URI").ok_or_else(|| Error::damaged("no file name"))?;
         files.insert(uri.to_owned(), packing);
     }
     Ok(files)
 }
 
 fn decrypt(mut bytes: Vec<u8>, key: &BookKey, packing: Packing) -> Result<Vec<u8>> {
-    let (iv, body) = bytes
-        .split_at_mut_checked(16)
-        .ok_or_else(|| Error::damaged("cut short"))?;
+    let (iv, body) = bytes.split_at_mut_checked(16).ok_or_else(|| Error::damaged("cut short"))?;
     let plain = cbc::Decryptor::<Aes128>::new_from_slices(key, iv)
         .map_err(Error::damaged)?
         .decrypt_padded::<Pkcs7>(body)

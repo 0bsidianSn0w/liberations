@@ -1,8 +1,6 @@
 //! Unlocks a loan for a reader, if it hasn't ended.
 
-use crate::{
-    Error, Result, clock::Clock, epub::Epub, identity::Identity, ram::Ram, rights::Rights,
-};
+use crate::{Error, Result, clock::Clock, epub::Epub, identity::Identity, ram::Ram, rights::Rights};
 use serde::Serialize;
 use std::{
     fs::{File, OpenOptions},
@@ -16,19 +14,19 @@ pub struct Unlocked {
     /// The folder in memory, for the reader to remove when the book is closed.
     pub folder: PathBuf,
     pub book: PathBuf,
-    /// When the loan ends, and the time now by the clock that decides it.
-    pub until: i64,
+    /// When the loan ends, if it does, and the time now by the clock that decides it.
+    pub until: Option<i64>,
     pub now: i64,
 }
 
 #[derive(Debug, Serialize)]
 pub struct Status {
-    pub until: i64,
+    pub until: Option<i64>,
     pub now: i64,
     pub ended: bool,
 }
 
-fn open(loan: &Path) -> Result<(Epub<BufReader<File>>, Rights)> {
+pub(crate) fn open(loan: &Path) -> Result<(Epub<BufReader<File>>, Rights)> {
     let mut epub = Epub::open(BufReader::new(File::open(loan)?))?;
     let rights = Rights::parse(&epub.rights()?)?;
     Ok((epub, rights))
@@ -37,11 +35,7 @@ fn open(loan: &Path) -> Result<(Epub<BufReader<File>>, Rights)> {
 pub fn status(home: &Path, loan: &Path) -> Result<Status> {
     let (_, rights) = open(loan)?;
     let now = Clock::new(home).now()?;
-    Ok(Status {
-        until: rights.until,
-        now,
-        ended: rights.ended(now),
-    })
+    Ok(Status { until: rights.until, now, ended: rights.ended(now) })
 }
 
 pub fn unlock(home: &Path, ram: &Ram, owner: u32, loan: &Path) -> Result<Unlocked> {
@@ -55,16 +49,7 @@ pub fn unlock(home: &Path, ram: &Ram, owner: u32, loan: &Path) -> Result<Unlocke
     // Until it is kept, the folder removes itself if anything goes wrong.
     let folder = ram.folder(owner)?;
     let book = folder.path().join("book.epub");
-    let file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&book)?;
+    let file = OpenOptions::new().write(true).create_new(true).mode(0o600).open(&book)?;
     epub.unlock(&key, ram.room()?, file)?;
-    Ok(Unlocked {
-        folder: folder.keep(),
-        book,
-        until: rights.until,
-        now,
-    })
+    Ok(Unlocked { folder: folder.keep(), book, until: rights.until, now })
 }

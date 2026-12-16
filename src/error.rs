@@ -14,6 +14,12 @@ pub enum Error {
     NoRoom,
     #[error("This book's file is damaged or isn't a library loan ({0}).")]
     Damaged(String),
+    #[error("This book is a PDF, and only EPUBs can be opened so far.")]
+    Pdf,
+    #[error("Can't connect. Check that Wi-Fi is on.")]
+    Offline,
+    #[error("The library's service gave an unexpected answer ({0}).")]
+    Service(String),
     #[error("{0}")]
     Io(#[from] io::Error),
 }
@@ -27,6 +33,9 @@ impl Error {
             Error::WrongDevice => "wrong-device",
             Error::NoRoom => "no-room",
             Error::Damaged(_) => "damaged",
+            Error::Pdf => "pdf",
+            Error::Offline => "offline",
+            Error::Service(_) => "service",
             Error::Io(_) => "io",
         }
     }

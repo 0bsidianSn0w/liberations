@@ -18,6 +18,7 @@ pub fn identity() -> Identity {
     Identity {
         user: "urn:uuid:00000000-0000-0000-0000-000000000001".into(),
         licence_key: BASE64.encode(key.to_pkcs8_der().unwrap().as_bytes()),
+        ..Identity::default()
     }
 }
 
@@ -50,12 +51,7 @@ pub fn chapter(n: usize) -> String {
         WORDS[(state >> 16) as usize % WORDS.len()]
     };
     let filler: String = (0..400)
-        .map(|_| {
-            format!(
-                "<p>{}.</p>",
-                (0..60).map(|_| word()).collect::<Vec<_>>().join(" ")
-            )
-        })
+        .map(|_| format!("<p>{}.</p>", (0..60).map(|_| word()).collect::<Vec<_>>().join(" ")))
         .collect();
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -67,16 +63,9 @@ pub fn chapter(n: usize) -> String {
 pub const PICTURE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800"><rect width="600" height="800" fill="#ccc"/><circle cx="300" cy="300" r="140" fill="#333"/></svg>"##;
 
 pub fn loan(path: &Path, identity: &Identity, until: i64) {
-    let until = OffsetDateTime::from_unix_timestamp(until)
-        .unwrap()
-        .format(&Rfc3339)
-        .unwrap();
-    let locked_key = identity
-        .key()
-        .unwrap()
-        .to_public_key()
-        .encrypt(&mut OsRng, Pkcs1v15Encrypt, &KEY)
-        .unwrap();
+    let until = OffsetDateTime::from_unix_timestamp(until).unwrap().format(&Rfc3339).unwrap();
+    let locked_key =
+        identity.licence_key().unwrap().to_public_key().encrypt(&mut OsRng, Pkcs1v15Encrypt, &KEY).unwrap();
     let chapters: Vec<_> = (1..=6).map(|n| format!("chapter{n}.xhtml")).collect();
 
     let mut zip = ZipWriter::new(File::create(path).unwrap());
@@ -108,19 +97,14 @@ pub fn loan(path: &Path, identity: &Identity, until: i64) {
         .enumerate()
         .map(|(i, c)| format!(r#"<item id="c{i}" href="{c}" media-type="application/xhtml+xml"/>"#))
         .collect();
-    let spine: String = (0..chapters.len())
-        .map(|i| format!(r#"<itemref idref="c{i}"/>"#))
-        .collect();
+    let spine: String = (0..chapters.len()).map(|i| format!(r#"<itemref idref="c{i}"/>"#)).collect();
     add("OEBPS/book.opf", &encrypt(format!(
         r#"<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="id">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>The Test Loan</dc:title><dc:creator>A. Stand-in</dc:creator><dc:language>en</dc:language><dc:identifier id="id">test-loan</dc:identifier><meta name="cover" content="cover"/></metadata>
 <manifest><item id="cover" href="cover.svg" media-type="image/svg+xml"/>{items}</manifest><spine>{spine}</spine></package>"#
     ).as_bytes(), true));
     for (i, c) in chapters.iter().enumerate() {
-        add(
-            &format!("OEBPS/{c}"),
-            &encrypt(chapter(i + 1).as_bytes(), true),
-        );
+        add(&format!("OEBPS/{c}"), &encrypt(chapter(i + 1).as_bytes(), true));
     }
     add("OEBPS/cover.svg", &encrypt(PICTURE.as_bytes(), false));
 
@@ -132,10 +116,7 @@ pub fn loan(path: &Path, identity: &Identity, until: i64) {
     let deflated = "http://www.w3.org/2001/04/xmlenc#aes128-cbc";
     let mut entries: String = chapters.iter().map(|c| entry(c, deflated)).collect();
     entries += &entry("book.opf", deflated);
-    entries += &entry(
-        "cover.svg",
-        "http://ns.adobe.com/adept/xmlenc#aes128-cbc-uncompressed",
-    );
+    entries += &entry("cover.svg", "http://ns.adobe.com/adept/xmlenc#aes128-cbc-uncompressed");
     add("META-INF/encryption.xml", format!(
         r#"<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:enc="http://www.w3.org/2001/04/xmlenc#">{entries}</encryption>"#
     ).as_bytes());

@@ -3,10 +3,12 @@
 //! A `.loan` file is the book exactly as the library's server sent it, still encrypted. Unlocking
 //! makes a copy in memory for the reader, and never one on the Kindle's storage.
 
+pub mod adobe;
 pub mod clock;
 pub mod epub;
 pub mod error;
 pub mod identity;
+pub mod net;
 pub mod ram;
 pub mod rights;
 pub mod unlock;

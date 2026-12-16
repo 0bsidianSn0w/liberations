@@ -15,16 +15,12 @@ pub struct Clock {
 
 impl Clock {
     pub fn new(home: &Path) -> Self {
-        Clock {
-            file: home.join("latest-time"),
-        }
+        Clock { file: home.join("latest-time") }
     }
 
     /// Seconds since 1970, and never earlier than an answer given before.
     pub fn now(&self) -> io::Result<i64> {
-        let system = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs() as i64);
+        let system = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         self.advance(system)
     }
 

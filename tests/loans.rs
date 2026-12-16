@@ -20,26 +20,17 @@ struct Kindle {
 }
 
 fn now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_secs() as i64
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64
 }
 
 /// A stand-in Kindle with one loan, which ends `left` seconds from now.
 fn kindle(left: i64) -> Kindle {
     let dir = tempfile::tempdir_in("/dev/shm").unwrap();
-    let [home, ram, file] =
-        ["home", "ram", "It's a \"test\" loan.loan"].map(|n| dir.path().join(n));
+    let [home, ram, file] = ["home", "ram", "It's a \"test\" loan.loan"].map(|n| dir.path().join(n));
     let me = identity();
     me.save(&home).unwrap();
     loan(&file, &me, now() + left);
-    Kindle {
-        _dir: dir,
-        home,
-        ram,
-        loan: file,
-    }
+    Kindle { _dir: dir, home, ram, loan: file }
 }
 
 fn open(k: &Kindle) -> liberations::Result<unlock::Unlocked> {
@@ -49,10 +40,7 @@ fn open(k: &Kindle) -> liberations::Result<unlock::Unlocked> {
 fn read(book: &Path, name: &str) -> String {
     let mut zip = zip::ZipArchive::new(fs::File::open(book).unwrap()).unwrap();
     let mut text = String::new();
-    zip.by_name(name)
-        .unwrap()
-        .read_to_string(&mut text)
-        .unwrap();
+    zip.by_name(name).unwrap().read_to_string(&mut text).unwrap();
     text
 }
 
@@ -71,11 +59,7 @@ fn a_current_loan_opens() {
     let zip = zip::ZipArchive::new(fs::File::open(&open.book).unwrap()).unwrap();
     let names: Vec<_> = zip.file_names().map(|n| n.unwrap().into_owned()).collect();
     assert!(names.iter().any(|n| n == "mimetype"));
-    assert!(
-        !names
-            .iter()
-            .any(|n| n == "META-INF/rights.xml" || n == "META-INF/encryption.xml")
-    );
+    assert!(!names.iter().any(|n| n == "META-INF/rights.xml" || n == "META-INF/encryption.xml"));
 
     // The loan itself is untouched, and still unreadable.
     assert_eq!(fs::read(&k.loan).unwrap(), before);
@@ -127,11 +111,7 @@ fn another_devices_loan_stays_locked() {
 fn a_damaged_loan_leaves_nothing_behind() {
     let k = kindle(60);
     let mut bytes = fs::read(&k.loan).unwrap();
-    let at = bytes
-        .windows(19)
-        .position(|w| w == b"OEBPS/chapter6.xhtm")
-        .unwrap()
-        + 40;
+    let at = bytes.windows(19).position(|w| w == b"OEBPS/chapter6.xhtm").unwrap() + 40;
     bytes[at..at + 400].fill(0);
     fs::write(&k.loan, bytes).unwrap();
     assert!(matches!(open(&k), Err(Error::Damaged(_))));
@@ -159,12 +139,7 @@ fn lock_removes_only_our_own_folders() {
     let k = kindle(60);
     let ram = Ram::open(&k.ram).unwrap();
     let folder = open(&k).unwrap().folder;
-    for other in [
-        k.home.as_path(),
-        &k.ram,
-        &k.ram.join("../home"),
-        Path::new("/"),
-    ] {
+    for other in [k.home.as_path(), &k.ram, &k.ram.join("../home"), Path::new("/")] {
         assert!(ram.remove(other).is_err(), "{other:?}");
     }
     assert!(k.home.exists());
@@ -183,10 +158,7 @@ fn the_program_answers_in_json() {
             .env("LIBERATIONS_RAM", &k.ram)
             .output()
             .unwrap();
-        (
-            out.status.code(),
-            serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap_or_default(),
-        )
+        (out.status.code(), serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap_or_default())
     };
     let me = process::id().to_string();
     let (code, open) = run(&["unlock".as_ref(), me.as_ref(), k.loan.as_ref()]);

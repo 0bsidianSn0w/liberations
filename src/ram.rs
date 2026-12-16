@@ -33,9 +33,7 @@ impl Ram {
             return Err(io::Error::from(io::ErrorKind::PermissionDenied).into());
         }
         fs::set_permissions(root, fs::Permissions::from_mode(0o700))?;
-        Ok(Ram {
-            root: root.to_owned(),
-        })
+        Ok(Ram { root: root.to_owned() })
     }
 
     pub fn folder(&self, owner: u32) -> Result<TempDir> {
@@ -50,10 +48,7 @@ impl Ram {
     pub fn room(&self) -> Result<u64> {
         let fs = rustix::fs::statvfs(&self.root).map_err(io::Error::from)?;
         let memory = memory_available(&fs::read_to_string("/proc/meminfo")?).unwrap_or(u64::MAX);
-        (fs.f_bavail * fs.f_frsize)
-            .min(memory)
-            .checked_sub(SPARE)
-            .ok_or(Error::NoRoom)
+        (fs.f_bavail * fs.f_frsize).min(memory).checked_sub(SPARE).ok_or(Error::NoRoom)
     }
 
     /// Removes one of our folders, and nothing else.
@@ -71,13 +66,8 @@ impl Ram {
         for entry in fs::read_dir(&self.root)? {
             let entry = entry?;
             let name = entry.file_name();
-            let owner = name
-                .to_str()
-                .and_then(|n| n.split('-').next())
-                .and_then(|n| n.parse().ok());
-            let alive = owner
-                .and_then(Pid::from_raw)
-                .is_some_and(|p| test_kill_process(p).is_ok());
+            let owner = name.to_str().and_then(|n| n.split('-').next()).and_then(|n| n.parse().ok());
+            let alive = owner.and_then(Pid::from_raw).is_some_and(|p| test_kill_process(p).is_ok());
             if !alive {
                 self.remove(&entry.path())?;
             }
@@ -92,8 +82,8 @@ fn memory_available(meminfo: &str) -> Option<u64> {
         line.split_whitespace().next()?.parse().ok()
     };
     // Kernels before 3.14, on older Kindles, don't work out MemAvailable.
-    let available = kilobytes("MemAvailable:")
-        .or_else(|| Some(kilobytes("MemFree:")? + kilobytes("Cached:")?))?;
+    let available =
+        kilobytes("MemAvailable:").or_else(|| Some(kilobytes("MemFree:")? + kilobytes("Cached:")?))?;
     Some(available * 1024)
 }
 
@@ -105,10 +95,7 @@ mod tests {
     fn memory_is_read_on_new_and_old_kernels() {
         let old = "MemTotal: 9 kB\nMemFree: 2 kB\nBuffers: 1 kB\nCached: 3 kB\n";
         assert_eq!(memory_available(old), Some(5 * 1024));
-        assert_eq!(
-            memory_available(&format!("{old}MemAvailable: 4 kB\n")),
-            Some(4 * 1024)
-        );
+        assert_eq!(memory_available(&format!("{old}MemAvailable: 4 kB\n")), Some(4 * 1024));
         assert_eq!(memory_available(""), None);
     }
 }

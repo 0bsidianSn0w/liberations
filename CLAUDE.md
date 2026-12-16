@@ -16,7 +16,8 @@ code, themes, storage guard and packaging are to be reused.
 
 ## Layout
 
-- `src/`: `unlock` ties together `epub`, `rights`, `identity`, `clock` and `ram`. The program answers in JSON.
+- `src/`: `unlock` ties together `epub`, `rights`, `identity`, `clock` and `ram`. `adobe/` registers the
+  Kindle and fetches and returns loans. The program answers in JSON; run it without arguments for the commands.
 - `package/liberations.koplugin/`: the program goes beside `main.lua` in here. `package/patches/` goes in
   `koreader/patches`, and lets KOReader start with a loan.
 - `cargo test`, and `tests/koreader/run.sh` for the plugin against stand-ins for KOReader.
@@ -36,7 +37,13 @@ code, themes, storage guard and packaging are to be reused.
 - KOReader's plugins all share one set of module names, so ours start with `liberations_`.
 - Tried in real KOReader v2026.07.1 on the emulator: opening, page turns, cover and title, starting with a
   loan, closing when it ends, refusing an ended one, and no readable text left on storage.
-- On the emulator, killing KOReader makes it ask to restart next time. Remove `/var/tmp/koreader.sh` first.
+- On the emulator, KOReader asks to restart after being killed. Tap Ignore (187, 471) and carry on.
+- Adobe: one anonymous registration for development is in `~/.local/share/liberations-dev`. Reuse it
+  (`LIBERATIONS_HOME`), as Adobe limits them. It must never be committed.
+- Adobe's free sample books test the whole path: Sherlock Holmes (EPUB) is
+  `https://contentserver.adobe.com/fulfillment/URLLink.acsm?action=free&ordersource=operator&resid=urn%3Auuid%3A723caf6a-0e27-44be-8733-904cede39cd2`.
+- Not yet seen from a real library loan: where the end date and loan number are in Adobe's answer, so
+  `return` is untested. Check `META-INF/rights.xml` in the first one.
 
 ## Credit
 
