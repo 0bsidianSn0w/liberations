@@ -8,7 +8,7 @@ trap 'rm -rf "$work"' EXIT
 cp -r package/liberations.koplugin "$work/plugin"
 cp target/debug/liberations "$work/plugin/"
 export LIBERATIONS_HOME="$work/home" LIBERATIONS_RAM="$work/ram"
-for loan in "current 3600" "ended -5" "short 3"; do
+for loan in "current 3600" "ended -5" "short 8"; do
     set -- $loan
     target/debug/examples/make_test_loan "$work/home" "$work/$1 'loan'.loan" "$2"
 done

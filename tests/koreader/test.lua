@@ -55,8 +55,13 @@ for name, module in pairs{
     ["ui/uimanager"] = UIManager,
     ["ui/widget/infomessage"] = Base:extend{},
     ["ui/widget/container/widgetcontainer"] = Base:extend{},
+    ["ui/elements/filemanager_menu_order"] = { main = { "history" } },
+    ["ui/elements/reader_menu_order"] = { main = { "history" } },
+    ["liberations_library"] = Base:extend{},
     ["gettext"] = setmetatable({}, { __call = function(_, s) return s end }),
-    ["json"] = { decode = function(s)
+    ["json"] = { encode = function(t)
+        return ('{"number":"%s","pin":"%s"}'):format(t.number, t.pin)
+    end, decode = function(s)
         -- Enough for the program's flat answers.
         assert(s:match("^{.*}%s*$"), "not JSON")
         local t = {}
@@ -74,6 +79,8 @@ for name, module in pairs{
 } do package.loaded[name] = module end
 G_reader_settings = { readSetting = function() end }
 
+local menu = { registerToMainMenu = function() end }
+
 local function test(name, f)
     shown, ticks, scheduled, caches, engine = {}, {}, {}, {}, {}
     f()
@@ -88,6 +95,7 @@ local function loan(name) return work .. "/" .. name .. " 'loan'.loan" end
 test("registers once, however often plugins are made", function()
     load_plugin()
     assert(registry.added == 1 and registry.ext == "loan")
+    assert(#require("ui/elements/reader_menu_order").main == 2)
 end)
 
 test("a loan is read from memory and leaves nothing", function()
@@ -131,14 +139,14 @@ test("a loan that ends while open is closed", function()
     local doc = Loan:new{ file = loan("short") }
     doc:loadDocument()
     local homes = 0
-    local plugin = Plugin:new{ ui = { document = doc, onHome = function(ui)
+    local plugin = Plugin:new{ ui = { menu = menu, document = doc, onHome = function(ui)
         homes = homes + 1
         ui.document:close()
         ui.document = nil
     end } }
     plugin:onReaderReady()
     local wait = scheduled[plugin.check]
-    assert(wait and wait > 0 and wait <= 3, "checks again when the loan is due")
+    assert(wait and wait > 0 and wait <= 8, "checks again when the loan is due")
     os.execute("sleep " .. wait)
     plugin.check()
     assert(homes == 1 and #shown == 1 and shown[1].text:match("^This loan has ended"))
@@ -146,7 +154,7 @@ test("a loan that ends while open is closed", function()
 end)
 
 test("other books are left alone", function()
-    local plugin = Plugin:new{ ui = { document = { file = "/x.epub" } } }
+    local plugin = Plugin:new{ ui = { menu = menu, document = { file = "/x.epub" } } }
     plugin:onReaderReady()
     plugin:onResume()
     assert(not next(scheduled) and #shown == 0)
@@ -159,4 +167,17 @@ test("a missing program is explained", function()
     local answer, problem = Program.ask("status", "x")
     Program.path = path
     assert(answer == nil and problem.error == "no-answer")
+end)
+
+test("a PIN goes to the program without a command line", function()
+    local Program = require("liberations_program")
+    local path = Program.path
+    Program.path = work .. "/echo"
+    local file = io.open(Program.path, "w")
+    file:write('#!/bin/sh\nprintf \'{"args":"%s","heard":%s}\' "$*" "$(cat | wc -c)"\n')
+    file:close()
+    os.execute("chmod +x " .. Program.path)
+    local answer = Program.tell({ number = "C1", pin = "1234" }, "signin", "test")
+    Program.path = path
+    assert(answer.args == "signin test" and answer.heard == #'{"number":"C1","pin":"1234"}')
 end)

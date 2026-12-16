@@ -21,6 +21,8 @@ code, themes, storage guard and packaging are to be reused.
   `library`, with sign-ins kept by `cards`. The program answers in JSON; run it without arguments for the commands.
 - `package/liberations.koplugin/`: the program goes beside `main.lua` in here. `package/patches/` goes in
   `koreader/patches`, and lets KOReader start with a loan.
+- `liberations_library.lua` is the library in KOReader's menu: sign-in, loans, holds, finding books. It only
+  asks the program for things and shows the answers.
 - `cargo test`, and `tests/koreader/run.sh` for the plugin against stand-ins for KOReader.
 - `cargo run --example make_test_loan -- HOME LOAN SECONDS_LEFT` makes a pretend loan.
 - `cargo build --release --target armv7-unknown-linux-musleabihf` builds for the Kindle.
@@ -34,6 +36,10 @@ code, themes, storage guard and packaging are to be reused.
 - The end date isn't checked against its signature, and the key is only protected by file permissions.
   It keeps honest people honest, no more.
 - An `.acsm` runs out a few hours after it's downloaded, so get a fresh one each time (from kidshelf).
+
+- The emulator (`kt4`) has internet through its Wi-Fi. `./eink run kt4 --qmp-socket --serial-socket`, without
+  `--headless`, opens it in a window. `kt4-eel` beside it belongs to Jellied Eel.
+- To try the screens without a card, swap the program on the emulator for a script with made-up answers.
 
 - KOReader's plugins all share one set of module names, so ours start with `liberations_`.
 - Tried in real KOReader v2026.07.1 on the emulator: opening, page turns, cover and title, starting with a
