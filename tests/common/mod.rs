@@ -38,9 +38,25 @@ fn encrypt(plain: &[u8], deflate: bool) -> Vec<u8> {
     [iv.as_slice(), body].concat()
 }
 
+/// Long and varied enough that a whole book is too big for the reading engine not to cache it.
 pub fn chapter(n: usize) -> String {
-    let filler =
-        "<p>The tide went out, and the gulls walked after it across the sand.</p>".repeat(400);
+    const WORDS: [&str; 16] = [
+        "tide", "gull", "harbour", "rope", "lantern", "salt", "morning", "boat", "window", "stone",
+        "weather", "bell", "kettle", "net", "pier", "letter",
+    ];
+    let mut state = n as u32;
+    let mut word = || {
+        state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        WORDS[(state >> 16) as usize % WORDS.len()]
+    };
+    let filler: String = (0..400)
+        .map(|_| {
+            format!(
+                "<p>{}.</p>",
+                (0..60).map(|_| word()).collect::<Vec<_>>().join(" ")
+            )
+        })
+        .collect();
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter {n}</title></head>

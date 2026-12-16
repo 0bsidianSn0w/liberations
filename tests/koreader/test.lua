@@ -153,7 +153,7 @@ test("other books are left alone", function()
 end)
 
 test("a missing program is explained", function()
-    local Program = require("program")
+    local Program = require("liberations_program")
     local path = Program.path
     Program.path = "/nowhere"
     local answer, problem = Program.ask("status", "x")

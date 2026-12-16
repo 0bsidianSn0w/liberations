@@ -1,13 +1,10 @@
 --[[
 Opens library loans in KOReader, and closes them when they end.
 ]]
-local Program = require("program")
-local folder = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")
-Program.path = folder .. "/liberations"
-
 local DocumentRegistry = require("document/documentregistry")
 local InfoMessage = require("ui/widget/infomessage")
-local LoanDocument = require("loandocument")
+local LoanDocument = require("liberations_document")
+local Program = require("liberations_program")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local _ = require("gettext")

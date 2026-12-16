@@ -5,7 +5,8 @@ local json = require("json")
 local util = require("util")
 local _ = require("gettext")
 
-local Program = { path = nil } -- set by main.lua
+local folder = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")
+local Program = { path = folder .. "/liberations" }
 
 -- The answer, or nil with { error = a name, message = what to tell people }.
 function Program.ask(...)

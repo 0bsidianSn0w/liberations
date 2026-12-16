@@ -6,7 +6,7 @@ The reading engine is given a copy that the liberations program unlocks in memor
 ]]
 local CreDocument = require("document/credocument")
 local InfoMessage = require("ui/widget/infomessage")
-local Program = require("program")
+local Program = require("liberations_program")
 local UIManager = require("ui/uimanager")
 local ffi = require("ffi")
 local _ = require("gettext")
