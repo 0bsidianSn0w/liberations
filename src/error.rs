@@ -25,6 +25,8 @@ pub enum Error {
     /// The service said no, for a reason worth showing.
     #[error("{0}")]
     Refused(&'static str),
+    #[error("Renewed, but the new copy didn't download. {0}")]
+    OnlyRenewed(Box<Error>),
     #[error("The library's service gave an unexpected answer ({0}).")]
     Service(String),
     #[error("{0}")]
@@ -45,6 +47,7 @@ impl Error {
             Error::NoLibrary => "no-library",
             Error::WrongCard => "wrong-card",
             Error::Refused(_) => "refused",
+            Error::OnlyRenewed(_) => "only-renewed",
             Error::Service(_) => "service",
             Error::Io(_) => "io",
         }

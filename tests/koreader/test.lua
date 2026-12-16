@@ -70,7 +70,7 @@ for name, module in pairs{
         for k, v in s:gmatch('"([%w_]+)":(%a+)') do t[k] = v == "true" end
         return t
     end },
-    ["util"] = { shell_escape = function(args)
+    ["util"] = { fileExists = exists, shell_escape = function(args)
         local out = {}
         for _, a in ipairs(args) do table.insert(out, "'" .. a:gsub("'", "'\\''") .. "'") end
         return table.concat(out, " ")

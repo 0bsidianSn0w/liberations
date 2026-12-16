@@ -14,6 +14,7 @@ pub mod library;
 pub mod net;
 pub mod ram;
 pub mod rights;
+pub mod shelf;
 pub mod unlock;
 
 pub use error::{Error, Result};

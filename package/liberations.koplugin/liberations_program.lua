@@ -1,5 +1,5 @@
 --[[
-Runs the liberations program, which sits beside this file, and reads its answers.
+Runs the liberations program, and reads its answers.
 ]]
 local json = require("json")
 local util = require("util")
@@ -7,6 +7,9 @@ local _ = require("gettext")
 
 local folder = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")
 local Program = { path = folder .. "/liberations" }
+if not util.fileExists(Program.path) then -- installed with the app, which has its own
+    Program.path = "/mnt/us/liberations/app/liberations"
+end
 
 local function read_answer(text)
     local ok, answer = pcall(json.decode, text)

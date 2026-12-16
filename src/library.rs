@@ -1,8 +1,8 @@
 //! What every library service deals in.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Book {
     pub id: String,
     pub title: String,
@@ -23,7 +23,7 @@ pub struct Page {
     pub total: u64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Loan {
     pub id: String,
     pub book: Book,

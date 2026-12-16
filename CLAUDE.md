@@ -19,10 +19,16 @@ code, themes, storage guard and packaging are to be reused.
 - `src/`: `unlock` ties together `epub`, `rights`, `identity`, `clock` and `ram`. `adobe/` registers the
   Kindle and fetches and returns loans. `borrowbox` is the first library service, dealing in the types in
   `library`, with sign-ins kept by `cards`. The program answers in JSON; run it without arguments for the commands.
-- `package/liberations.koplugin/`: the program goes beside `main.lua` in here. `package/patches/` goes in
-  `koreader/patches`, and lets KOReader start with a loan.
-- `liberations_library.lua` is the library in KOReader's menu: sign-in, loans, holds, finding books. It only
-  asks the program for things and shows the answers.
+- `shelf` is what people do with their books (sign in, search, borrow, download, renew, return). Both the app
+  and the plugin go through it, so they share cards and downloads.
+- `src/app/`: the app for the Kindle's home screen. One thread owns `App`; slow work goes through `work` or
+  `wait` and comes back as a `Msg`. `gfx`, `look` and the window come from Jellied Eel. Books are opened by
+  becoming KOReader. `liberations mockups DIR` draws every page.
+- `package/liberations.koplugin/`: KOReader's plugin. `liberations_library.lua` only asks the program for
+  things and shows the answers. The program may sit beside `main.lua`; otherwise it uses the app's.
+- `package/`: `launch.sh` opens the app, for both the library entry (`scriptlet.sh`) and KUAL (`kual/`). It runs
+  from `/var/tmp`, and adds the plugin and `patches/` to KOReader when the version changes.
+- `./package.sh` builds `dist/liberations_VERSION.zip`, to be copied onto the Kindle.
 - `cargo test`, and `tests/koreader/run.sh` for the plugin against stand-ins for KOReader.
 - `cargo run --example make_test_loan -- HOME LOAN SECONDS_LEFT` makes a pretend loan.
 - `cargo build --release --target armv7-unknown-linux-musleabihf` builds for the Kindle.
@@ -65,6 +71,10 @@ code, themes, storage guard and packaging are to be reused.
 - The live search test is `cargo test --test borrowbox -- --ignored`.
 - KOReader on the emulator stops answering after about 15 minutes idle, asking about the battery in a loop.
   Restart it.
+
+- KUAL closes as it starts something, which brings the home screen back, so `launch.sh kual` waits 2 seconds.
+  KUAL itself isn't on the emulator; its way of starting things was imitated, as user `framework`.
+- Don't kill KOReader on the emulator: the Kindle's home screen crashes. Use its own Exit.
 
 ## Credit
 

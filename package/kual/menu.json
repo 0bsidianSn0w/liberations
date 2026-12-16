@@ -1,0 +1,11 @@
+{
+	"items": [
+		{
+			"name": "Liberations",
+			"priority": 0,
+			"action": "/mnt/us/liberations/app/launch.sh",
+			"params": "kual",
+			"exitmenu": true
+		}
+	]
+}

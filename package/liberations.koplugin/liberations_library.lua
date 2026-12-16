@@ -3,18 +3,13 @@ The library, in KOReader's own menus: loans, holds, finding books and signing in
 ]]
 local ButtonDialog = require("ui/widget/buttondialog")
 local ConfirmBox = require("ui/widget/confirmbox")
-local DataStorage = require("datastorage")
-local Device = require("device")
 local InfoMessage = require("ui/widget/infomessage")
 local InputDialog = require("ui/widget/inputdialog")
-local LuaSettings = require("luasettings")
 local Menu = require("ui/widget/menu")
 local MultiInputDialog = require("ui/widget/multiinputdialog")
 local NetworkMgr = require("ui/network/manager")
 local Program = require("liberations_program")
 local UIManager = require("ui/uimanager")
-local lfs = require("libs/libkoreader-lfs")
-local util = require("util")
 local N_ = require("gettext").ngettext
 local T = require("ffi/util").template
 local _ = require("gettext")
@@ -262,13 +257,6 @@ function Library:showBook(card, book)
     UIManager:show(dialog)
 end
 
--- Where a loan was downloaded to, if it's still there.
-function Library:fileOf(card, loan)
-    local files = LuaSettings:open(DataStorage:getSettingsDir() .. "/liberations.lua")
-    local path = files:readSetting(card.id .. "/" .. loan.id)
-    return path and lfs.attributes(path, "mode") == "file" and path or nil, files
-end
-
 function Library:showLoan(card, loan)
     local dialog
     local function button(text, act)
@@ -277,7 +265,7 @@ function Library:showLoan(card, loan)
             act()
         end }
     end
-    local file = self:fileOf(card, loan)
+    local file = given(loan.file, "string")
     local rows = {}
     if loan.hold then
         table.insert(rows, { button(_("Cancel the hold"), function() self:giveBack(card, loan) end) })
@@ -297,23 +285,9 @@ function Library:showLoan(card, loan)
     UIManager:show(dialog)
 end
 
-function Library:download(card, loan)
-    local file, files = self:fileOf(card, loan)
-    if not file then
-        local folder = (G_reader_settings:readSetting("home_dir") or Device.home_dir or ".") .. "/Library books"
-        util.makePath(folder)
-        local name = util.getSafeFilename(loan.book.title, folder, 100)
-        file = folder .. "/" .. name .. ".loan"
-        if lfs.attributes(file) then file = ("%s/%s (%s).loan"):format(folder, name, loan.id) end
-    end
-    local done, problem = ask(_("Downloading…"), "download", tostring(card.id), loan.id, file)
-    if done == nil then return nil, problem end
-    files:saveSetting(card.id .. "/" .. loan.id, file):flush()
-    return file
-end
-
 function Library:read(card, loan)
-    local file = self:fileOf(card, loan) or self:download(card, loan)
+    local file = given(loan.file, "string")
+        or ask(_("Downloading…"), "download", tostring(card.id), loan.id, loan.book.title)
     if not file then return end
     UIManager:close(self.menu)
     if self.ui.document then
@@ -324,17 +298,15 @@ function Library:read(card, loan)
 end
 
 function Library:renew(card, loan)
-    if ask(_("Renewing…"), "renew", tostring(card.id), loan.id) == nil then return end
-    -- The end date is inside the book, so the one here would still end on the old day.
-    local problem
-    if self:fileOf(card, loan) then problem = select(2, self:download(card, loan)) end
+    local done, problem = ask(_("Renewing…"), "renew", tostring(card.id), loan.id)
+    if done == nil and problem.error ~= "only-renewed" then return end
     self:showBooks()
-    if problem then say(_("Renewed, but the new copy didn't download.") .. "\n" .. problem.message) end
+    if problem then say(problem.message) end
 end
 
 function Library:giveBack(card, loan)
     local open = self.ui.document and self.ui.document.file
-    if open and open == self:fileOf(card, loan) then
+    if open and open == given(loan.file, "string") then
         return say(_("You're reading this book. Close it first."))
     end
     local question = loan.hold and _("Cancel the hold on %1?") or _("Return %1?")
@@ -343,15 +315,8 @@ function Library:giveBack(card, loan)
         ok_text = loan.hold and _("Cancel the hold") or _("Return"),
         cancel_text = _("Keep"),
         ok_callback = function()
-            local file, files = self:fileOf(card, loan)
-            local done
-            if file then -- it can only be returned the way it was downloaded
-                done = ask(_("Returning…"), "return", file)
-            else
-                done = ask(_("One moment…"), "cancel", tostring(card.id), loan.id)
-            end
-            if done == nil then return end
-            files:delSetting(card.id .. "/" .. loan.id):flush()
+            local message = loan.hold and _("One moment…") or _("Returning…")
+            if ask(message, "giveback", tostring(card.id), loan.id) == nil then return end
             self:showBooks()
         end,
     })
