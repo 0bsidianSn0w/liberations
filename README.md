@@ -39,3 +39,8 @@ zip for USB in `dist/`. `cargo test` and `tests/koreader/run.sh` run the tests.
 The way Adobe's loans are locked was learned from
 [acsm.koplugin](https://github.com/kaikozlov/acsm.koplugin) (MIT). The typefaces are under the SIL Open Font
 License; their licences are in `assets/fonts`.
+
+## Licence
+
+[MIT](LICENSE). The fonts and libraries it includes keep their own licences, which are in the package's
+`licences` folder.

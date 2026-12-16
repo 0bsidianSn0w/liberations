@@ -3,6 +3,7 @@ name = "liberations"
 version = "0.1.0"
 edition = "2024"
 description = "Library loans on jailbroken Kindles"
+license = "MIT"
 publish = false
 
 [dependencies]

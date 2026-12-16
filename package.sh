@@ -15,7 +15,7 @@ cp target/$target/release/liberations package/launch.sh package/koreader.sh pack
 cp package/patches/2-liberations.lua $app/
 cp -r package/liberations.koplugin $app/
 rm -f $app/liberations.koplugin/liberations
-cp assets/fonts/OFL-* $app/licences/
+cp LICENSE assets/fonts/OFL-* $app/licences/
 cargo metadata --format-version 1 --filter-platform $target | python3 -I tools/licences.py > $app/licences/libraries.txt
 cat $app/liberations $app/*.lua $app/liberations.koplugin/* | sha256sum | cut -c1-16 > $app/BUILD
 
