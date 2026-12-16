@@ -14,6 +14,11 @@ code, themes, storage guard and packaging are to be reused.
 - With real accounts: only unpopular books with nobody waiting, returned afterwards.
 - Use kindlemodding.org for anything about the Kindle.
 
+- It's public at `github.com/0bsidianSn0w/liberations`. Never name the user's own library in here or in tests.
+  Forgejo's older history does, so GitHub has its own branch: cherry-pick new commits from `main` onto
+  `github`, then `git push github github:main`.
+- Released through `../ididathing`, the user's KPM repository.
+
 ## Layout
 
 - `src/`: `unlock` ties together `epub`, `rights`, `identity`, `clock` and `ram`. `adobe/` registers the
